@@ -1,0 +1,164 @@
+import pygame
+import sys
+import random
+
+
+r = random.randint(0, 255)
+g = random.randint(0, 255)
+b = random.randint(0, 255)
+
+class Wall(pygame.sprite.Sprite):
+    def __init__(self,length,width,x,y):
+        super().__init__()
+        self.image=pygame.surface.Surface((length,width))
+        self.image.fill("Gray")
+        self.rect=self.image.get_rect(topleft=(x,y))
+
+class Player(pygame.sprite.Sprite):
+    def __init__(self):
+        super().__init__()
+        r = random.randint(0, 255)
+        g = random.randint(0, 255)
+        b = random.randint(0, 255)
+        self.transperency=0
+        self.pos=pygame.Vector2(550,450)
+        self.image=pygame.surface.Surface((15,15))
+        self.image.fill((r,g,b))
+        self.image.set_alpha(100)
+        self.rect=self.image.get_rect(center=self.pos)
+        self.direction=pygame.Vector2(random.uniform(-10,10),random.uniform(-10,10))
+        self.direction=self.direction.normalize()
+        self.speed=1.5
+        self.velocity=self.direction*self.speed
+
+    def move(self):
+        r = random.randint(0, 255)
+        g = random.randint(0, 255)
+        b = random.randint(0, 255)
+        color=(r,g,b)
+        self.pos+=self.velocity
+        
+        self.rect.center=self.pos
+        if self.rect.left<10 or self.rect.right>1090: #Collision check for left and right walls
+            self.direction.x*=-1
+            self.speed+=0.01
+            self.velocity=self.direction*self.speed
+
+            self.image.fill(color)
+            self.image.set_alpha(55-self.transperency)
+            self.transperency+=0.3
+
+
+        if self.rect.bottom>890 or self.rect.top<10: #Collision check for ceiling and floor
+            self.direction.y*=-1
+            self.speed+=0.01
+            self.velocity=self.direction*self.speed
+            
+            self.image.fill(color)
+            self.image.set_alpha(100-self.transperency)
+            self.transperency+=0.3
+
+
+    def update(self):
+        self.move()
+
+class Flock():
+    def __init__(self,size,screens):
+        self.size=size
+        self.players=[player for player in screens]
+
+    def calculate_center(self):
+        x_total=0
+        y_total=0
+        for player in self.players:
+            x_total+=player.pos.x
+            y_total+=player.pos.y
+        center=pygame.Vector2(x_total/self.size,y_total/self.size)
+        return center
+    
+    def calculate_average_heading(self):
+        average_heading=pygame.Vector2(0,0)
+        for player in self.players:
+            average_heading+=player.direction
+        average_heading=average_heading.normalize()
+        return average_heading
+    
+    def alignment_force(self,average_heading):
+        for player in self.players:
+            player.direction+=(average_heading*0.0025)
+            player.direction=player.direction.normalize()
+            player.velocity=player.direction*player.speed
+
+    
+    def center_force(self,center):
+        for player in self.players:
+            offset=player.pos-center
+            player.direction-=(offset*0.00009)
+            player.direction=player.direction.normalize()
+            player.velocity=player.direction*player.speed
+
+    def seperation_force(self):
+        for player in self.players:
+
+            for other in self.players:
+                if player!=other:
+                    offset=player.pos.distance_to(other.pos)
+
+                    if offset <= 20 and offset >0: 
+                        player.direction+=((player.pos-other.pos)/offset)*0.1
+                        player.direction=player.direction.normalize()
+
+    def update(self):
+        self.center_force(self.calculate_center())
+        self.alignment_force(self.calculate_average_heading())
+        self.seperation_force()
+        for player in self.players:
+            player.update()
+
+def draw_walls(width,walls):
+    walls.empty()
+    walls.add(Wall(width,900,0,0)) #left wall
+    walls.add(Wall(1100,width,0,0)) #celing
+    walls.add(Wall(width,900,1090,0)) #right wall
+    walls.add(Wall(1100,width,0,890)) #floor
+
+class Game():
+
+    def __init__(self,players,wall_width,trails):
+
+        pygame.init()
+        screen=pygame.display.set_mode((1100,900))
+        pygame.display.set_caption("Game")
+        clock = pygame.time.Clock()
+
+        background=pygame.surface.Surface((1100,900))
+        background_rect=background.get_rect(topleft=(0,0))
+
+        walls=pygame.sprite.Group()
+        player=pygame.sprite.Group()
+
+        for i in range(players):
+            player.add(Player())
+
+        flock=Flock(players,player)
+
+        draw_walls(wall_width,walls)
+
+
+
+        running=True
+        while running:
+            for event in pygame.event.get():
+                if event.type==pygame.QUIT:
+                    pygame.quit()
+                    sys.exit()
+
+            if trails==True:
+                screen.blit(background,background_rect)
+            walls.draw(screen)
+            player.draw(screen)
+            flock.update()
+            clock.tick(120)
+            pygame.display.update()
+
+game=Game(80,10,False) #Number of squares, dont worry about the second one, Trails or no Trails,cohesion weight, alignment weight, seperation weight
